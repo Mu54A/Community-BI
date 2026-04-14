@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>社区运营数据BI看板</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        :root {
+            --primary: #2f6fb3;
+            --primary-light: #e7f0fb;
+            --secondary: #6941c6;
+            --success: #0f766e;
+            --warning: #b54708;
+            --danger: #c4291c;
+            --info: #438730;
+            --gray-50: #f9fafb;
+            --gray-100: #f3f4f6;
+            --gray-200: #e5e7eb;
+            --gray-300: #d1d5db;
+            --gray-600: #4b5563;
+            --gray-700: #374151;
+            --gray-800: #1f2937;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius-sm: 4px;
+            --radius-md: 8px;
+            --radius-lg: 12px;
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--gray-50);
+            color: var(--gray-800);
+            line-height: 1.5;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            min-height: 100vh;
+        }
+
+        /* 侧边栏样式 */
+        .sidebar {
+            background-color: white;
+            box-shadow: var(--shadow-sm);
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--gray-200);
+        }
+
+        .sidebar-logo {
+            width: 40px;
+            height: 40px;
+            background-color: var(--primary);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.25rem;
+        }
+
+        .sidebar-title {
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: var(--gray-800);
+        }
+
+        .sidebar-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .nav-item {
+            padding: 0.75rem 1rem;
+            border-radius: var(--radius-sm);
+            text-decoration: none;
+            color: var(--gray-600);
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .nav-item:hover {
+            background-color: var(--gray-100);
+            color: var(--primary);
+        }
+
+        .nav-item.active {
+            background-color: var(--primary-light);
+            color: var(--primary);
+        }
+
+        .nav-icon {
+            font-size: 1rem;
+            width: 1.25rem;
+            text-align: center;
+        }
+
+        /* 主内容区域 */
+        .main-content {
+            padding: 1.5rem;
+            overflow-y: auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .page-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--gray-800);
+        }
+
+        .date-filter {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background-color: white;
+            padding: 0.5rem 1rem;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .date-text {
+            font-size: 0.875rem;
+            color: var(--gray-600);
+        }
+
+        .date-select {
+            border: none;
+            color: var(--primary);
+            font-weight: 500;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        /* KPI卡片区域 */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .kpi-card {
+            background-color: white;
+            border-radius: var(--radius-md);
+            padding: 1.25rem;
+            box-shadow: var(--shadow-sm);
+            transition: var(--transition);
+        }
+
+        .kpi-card:hover {
+            box-shadow: var(--shadow-md);
+            transform: translateY(-2px);
+        }
+
+        .kpi-card.primary { border-left: 4px solid var(--primary); }
+        .kpi-card.success { border-left: 4px solid var(--success); }
+        .kpi-card.warning { border-left: 4px solid var(--warning); }
+        .kpi-card.info { border-left: 4px solid var(--info); }
+
+        .kpi-label {
+            font-size: 0.875rem;
+            color: var(--gray-600);
+            margin-bottom: 0.5rem;
+        }
+
+        .kpi-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--gray-800);
+            margin-bottom: 0.25rem;
+        }
+
+        .kpi-unit {
+            font-size: 0.875rem;
+            color: var(--gray-600);
+        }
+
+        /* 图表网格 */
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .chart-card {
+            background-color: white;
+            border-radius: var(--radius-lg);
+            padding: 1.25rem;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .chart-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--gray-800);
+        }
+
+        .chart-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .chart-btn {
+            background-color: var(--gray-100);
+            border: none;
+            border-radius: var(--radius-sm);
+            width: 2rem;
+            height: 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--gray-600);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .chart-btn:hover {
+            background-color: var(--gray-200);
+            color: var(--primary);
+        }
+
+        .chart-container {
+            flex: 1;
+            min-height: 300px;
+        }
+
+        /* 数据表格 */
+        .table-card {
+            background-color: white;
+            border-radius: var(--radius-lg);
+            padding: 1.25rem;
+            box-shadow: var(--shadow-sm);
+            margin-bottom: 1.5rem;
+        }
+
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .table-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--gray-800);
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+        }
+
+        .data-table th {
+            text-align: left;
+            padding: 0.75rem 1rem;
+            background-color: var(--gray-100);
+            color: var(--gray-700);
+            font-weight: 600;
+        }
+
+        .data-table td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--gray-200);
+            color: var(--gray-700);
+        }
+
+        .data-table tr:hover {
+            background-color: var(--gray-50);
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .tag-trend { background: rgba(67, 135, 48, 0.1); color: var(--info); }
+        .tag-momentum { background: rgba(47, 111, 179, 0.1); color: var(--primary); }
+        .tag-signal { background: rgba(105, 65, 198, 0.1); color: var(--secondary); }
+        .tag-risk { background: rgba(196, 41, 28, 0.1); color: var(--danger); }
+        .tag-opportunity { background: rgba(15, 118, 110, 0.1); color: var(--success); }
+        .tag-action { background: rgba(181, 71, 8, 0.1); color: var(--warning); }
+
+        /* 分析总结卡片样式 */
+        .analysis-card {
+            background-color: white;
+            border-radius: var(--radius-lg);
+            padding: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            border-left: 4px solid var(--primary);
+        }
+
+        .analysis-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--gray-800);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .analysis-content {
+            color: var(--gray-700);
+            line-height: 1.7;
+            font-size: 0.9rem;
+        }
+
+        .analysis-content p {
+            margin-bottom: 0.75rem;
+        }
+
+        .analysis-content strong {
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 1024px) {
+            .chart-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                display: none;
+            }
+
+            .kpi-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">📊</div>
+                <div class="sidebar-title">社区运营BI看板</div>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="#overview" class="nav-item active">
+                    <span class="nav-icon">📈</span>
+                    <span>数据概览</span>
+                </a>
+                <a href="#trend" class="nav-item">
+                    <span class="nav-icon">📅</span>
+                    <span>活跃趋势</span>
+                </a>
+                <a href="#content" class="nav-item">
+                    <span class="nav-icon">📝</span>
+                    <span>内容分析</span>
+                </a>
+                <a href="#traffic" class="nav-item">
+                    <span class="nav-icon">👁️</span>
+                    <span>流量价值</span>
+                </a>
+                <a href="#keywords" class="nav-item">
+                    <span class="nav-icon">🔤</span>
+                    <span>关键词分析</span>
+                </a>
+                <a href="#actions" class="nav-item">
+                    <span class="nav-icon">🎯</span>
+                    <span>行动建议</span>
+                </a>
+            </nav>
+        </aside>
+
+        <!-- 主内容区域 -->
+        <main class="main-content">
+            <div class="header">
+                <h1 class="page-title">社区运营数据深度分析</h1>
+                <div class="date-filter">
+                    <span class="date-text">数据周期：</span>
+                    <select class="date-select">
+                        <option selected>2026-04-05 至 2026-04-13</option>
+                        <option>近7天</option>
+                        <option>近30天</option>
+                        <option>自定义...</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- KPI卡片 -->
+            <div class="kpi-grid">
+                <div class="kpi-card primary">
+                    <div class="kpi-label">总发帖量</div>
+                    <div class="kpi-value">600<span class="kpi-unit">条</span></div>
+                </div>
+                <div class="kpi-card success">
+                    <div class="kpi-label">日均发帖量</div>
+                    <div class="kpi-value">66<span class="kpi-unit">条</span></div>
+                </div>
+                <div class="kpi-card warning">
+                    <div class="kpi-label">工作日峰值</div>
+                    <div class="kpi-value">115<span class="kpi-unit">条</span></div>
+                </div>
+                <div class="kpi-card info">
+                    <div class="kpi-label">平均浏览量</div>
+                    <div class="kpi-value">75<span class="kpi-unit">次</span></div>
+                </div>
+            </div>
+
+            <!-- 图表区域 -->
+            <div class="chart-grid">
+                <!-- 每日发帖趋势图 -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">每日发帖量趋势</h3>
+                        <div class="chart-actions">
+                            <button class="chart-btn">📥</button>
+                            <button class="chart-btn">⋮</button>
+                        </div>
+                    </div>
+                    <div class="chart-container" id="dailyPostChart"></div>
+                </div>
+
+                <!-- 帖子分类占比图 -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">帖子分类分布</h3>
+                        <div class="chart-actions">
+                            <button class="chart-btn">📥</button>
+                            <button class="chart-btn">⋮</button>
+                        </div>
+                    </div>
+                    <div class="chart-container" id="categoryPieChart"></div>
+                </div>
+
+                <!-- 高频关键词分析 -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">高频关键词排行</h3>
+                        <div class="chart-actions">
+                            <button class="chart-btn">📥</button>
+                            <button class="chart-btn">⋮</button>
+                        </div>
+                    </div>
+                    <div class="chart-container" id="keywordsBarChart"></div>
+                </div>
+
+                <!-- 分类平均浏览量 -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">分类平均浏览量</h3>
+                        <div class="chart-actions">
+                            <button class="chart-btn">📥</button>
+                            <button class="chart-btn">⋮</button>
+                        </div>
+                    </div>
+                    <div class="chart-container" id="viewsBarChart"></div>
+                </div>
+            </div>
+
+            <!-- 数据表格 -->
+            <div class="table-card">
+                <div class="table-header">
+                    <h3 class="table-title">每日发帖量明细</h3>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>日期</th>
+                            <th>星期</th>
+                            <th>帖子数量</th>
+                            <th>趋势标签</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>2026-04-05</td>
+                            <td>周六</td>
+                            <td>4</td>
+                            <td><span class="tag tag-risk">周末低谷</span></td>
+                        </tr>
+                        <tr>
+                            <td>2026-04-06</td>
+                            <td>周一</td>
+                            <td>42</td>
+                            <td><span class="tag tag-momentum">回升期</span></td>
+                        </tr>
+                        <tr>
+                            <td>2026-04-07</td>
+                            <td>周二</td>
+                            <td>115</td>
+                            <td><span class="tag tag-opportunity">峰值</span></td>
+                        </tr>
+                        <tr>
+                            <td>2026-04-08</td>
+                            <td>周三</td>
+                            <td>97</td>
+                            <td><span class="tag tag-trend">稳定高位</span></td>
+                        </tr>
+                        <tr>
+                            <td>2026-04-09</td>
+                            <td>周四</td>
+                            <td>103</td>
+                            <td><span class="tag tag-trend">稳定高位</span></td>
+                        </tr>
+                        <tr>
+                            <td>2026-04-10</td>
+                            <td>周五</td>
+                            <td>111</td>
+                            <td><span class="tag tag-opportunity">峰值</span></td>
+                        </tr>
+                        <tr>
+                            <td>2026-04-11</td>
+                            <td>周六</td>
+                            <td>65</td>
+                            <td><span class="tag tag-signal">周末过渡</span></td>
+                        </tr>
+                        <tr>
+                            <td>2026-04-12</td>
+                            <td>周日</td>
+                            <td>43</td>
+                            <td><span class="tag tag-risk">周末低谷</span></td>
+                        </tr>
+                        <tr>
+                            <td>2026-04-13</td>
+                            <td>周一</td>
+                            <td>20</td>
+                            <td><span class="tag tag-momentum">早间数据</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-card">
+                <div class="table-header">
+                    <h3 class="table-title">帖子分类详情</h3>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>分类</th>
+                            <th>帖子数量</th>
+                            <th>占比</th>
+                            <th>平均浏览量</th>
+                            <th>特征标签</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>其他</td>
+                            <td>351</td>
+                            <td>58.5%</td>
+                            <td>84.51</td>
+                            <td><span class="tag tag-risk">待优化</span></td>
+                        </tr>
+                        <tr>
+                            <td>运行报错</td>
+                            <td>97</td>
+                            <td>16.2%</td>
+                            <td>72.34</td>
+                            <td><span class="tag tag-signal">高频痛点</span></td>
+                        </tr>
+                        <tr>
+                            <td>功能使用</td>
+                            <td>82</td>
+                            <td>13.7%</td>
+                            <td>70.18</td>
+                            <td><span class="tag tag-trend">刚需</span></td>
+                        </tr>
+                        <tr>
+                            <td>Excel相关</td>
+                            <td>39</td>
+                            <td>6.5%</td>
+                            <td>65.27</td>
+                            <td><span class="tag tag-momentum">垂直场景</span></td>
+                        </tr>
+                        <tr>
+                            <td>账号权限</td>
+                            <td>19</td>
+                            <td>3.2%</td>
+                            <td>78.42</td>
+                            <td><span class="tag tag-action">服务类</span></td>
+                        </tr>
+                        <tr>
+                            <td>商务咨询</td>
+                            <td>11</td>
+                            <td>1.8%</td>
+                            <td>82.17</td>
+                            <td><span class="tag tag-opportunity">高敏感</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- ====================== 新增：数据分析总结 ====================== -->
+            <div class="analysis-card">
+                <div class="analysis-title">📌 社区运营数据分析总结</div>
+                <div class="analysis-content">
+                    <p>1. <strong>整体活跃度</strong>：统计周期内社区总发帖量达<strong>600条</strong>，日均发帖<strong>66条</strong>，工作日活跃度显著高于周末，周二、周五为发帖峰值日，活跃度表现稳定。</p>
+                    <p>2. <strong>内容结构问题</strong>：<strong>“其他”分类占比高达58.5%</strong>，说明内容标签体系不完善，大量需求未被精准归类；<strong>运行报错、功能使用类</strong>帖子合计占比近30%，是用户核心痛点。</p>
+                    <p>3. <strong>用户需求聚焦</strong>：高频关键词以<strong>求助、报错、undefined、未找到元素</strong>为主，反映用户集中遇到代码运行问题，急需技术支持与解决方案。</p>
+                    <p>4. <strong>流量价值分布</strong>：<strong>其他、商务咨询、账号权限</strong>类内容平均浏览量最高，具备更高关注度；Excel相关内容浏览量偏低，可针对性优化曝光。</p>
+                    <p>5. <strong>运营优化建议</strong>：完善内容分类体系，重点解决报错类高频问题；工作日加强内容运营与响应，周末可推出引导活动提升活跃度；针对高浏览量分类加强服务与优质内容供给。</p>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // 初始化ECharts实例
+        function initCharts() {
+            // 1. 每日发帖量趋势图
+            const dailyPostChart = echarts.init(document.getElementById('dailyPostChart'));
+            dailyPostChart.setOption({
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['04-05(六)', '04-06(一)', '04-07(二)', '04-08(三)', '04-09(四)', '04-10(五)', '04-11(六)', '04-12(日)', '04-13(一)'],
+                    axisLabel: {
+                        rotate: 30
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '发帖量'
+                },
+                series: [{
+                    name: '每日发帖量',
+                    type: 'bar',
+                    data: [4, 42, 115, 97, 103, 111, 65, 43, 20],
+                    itemStyle: {
+                        color: function(params) {
+                            const colors = ['#c4291c', '#2f6fb3', '#0f766e', '#0f766e', '#0f766e', '#0f766e', '#6941c6', '#c4291c', '#2f6fb3'];
+                            return colors[params.dataIndex];
+                        }
+                    },
+                    emphasis: {
+                        itemStyle: {
+                            shadowBlur: 10,
+                            shadowOffsetX: 0,
+                            shadowColor: 'rgba(0, 0, 0, 0.5)'
+                        }
+                    }
+                }]
+            });
+
+            // 2. 帖子分类占比图
+            const categoryPieChart = echarts.init(document.getElementById('categoryPieChart'));
+            categoryPieChart.setOption({
+                tooltip: {
+                    trigger: 'item'
+                },
+                legend: {
+                    orient: 'vertical',
+                    right: '10%',
+                    top: 'center'
+                },
+                series: [{
+                    name: '帖子分类',
+                    type: 'pie',
+                    radius: ['40%', '70%'],
+                    avoidLabelOverlap: false,
+                    itemStyle: {
+                        borderRadius: 8,
+                        borderColor: '#fff',
+                        borderWidth: 2
+                    },
+                    label: {
+                        show: false,
+                        position: 'center'
+                    },
+                    emphasis: {
+                        label: {
+                            show: true,
+                            fontSize: 16,
+                            fontWeight: 'bold'
+                        }
+                    },
+                    labelLine: {
+                        show: false
+                    },
+                    data: [
+                        { value: 351, name: '其他 (58.5%)', itemStyle: { color: '#6941c6' } },
+                        { value: 97, name: '运行报错 (16.2%)', itemStyle: { color: '#c4291c' } },
+                        { value: 82, name: '功能使用 (13.7%)', itemStyle: { color: '#2f6fb3' } },
+                        { value: 39, name: 'Excel相关 (6.5%)', itemStyle: { color: '#b54708' } },
+                        { value: 19, name: '账号权限 (3.2%)', itemStyle: { color: '#438730' } },
+                        { value: 11, name: '商务咨询 (1.8%)', itemStyle: { color: '#0f766e' } }
+                    ]
+                }]
+            });
+
+            // 3. 高频关键词排行
+            const keywordsBarChart = echarts.init(document.getElementById('keywordsBarChart'));
+            keywordsBarChart.setOption({
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'value',
+                    name: '出现次数'
+                },
+                yAxis: {
+                    type: 'category',
+                    data: ['求助', 'not', '大佬们', 'of', 'is', 'undefined', '怎么解决', '报错', '各位大神', '未找到元素']
+                },
+                series: [{
+                    name: '关键词出现次数',
+                    type: 'bar',
+                    data: [6, 5, 4, 4, 4, 3, 3, 3, 3, 3],
+                    itemStyle: {
+                        color: function(params) {
+                            const colorMap = {
+                                '求助': '#0f766e',
+                                '大佬们': '#0f766e',
+                                '怎么解决': '#0f766e',
+                                '各位大神': '#0f766e',
+                                'not': '#c4291c',
+                                'of': '#c4291c',
+                                'is': '#c4291c',
+                                'undefined': '#b54708',
+                                '报错': '#c4291c',
+                                '未找到元素': '#b54708'
+                            };
+                            return colorMap[params.name] || '#2f6fb3';
+                        }
+                    }
+                }]
+            });
+
+            // 4. 分类平均浏览量
+            const viewsBarChart = echarts.init(document.getElementById('viewsBarChart'));
+            viewsBarChart.setOption({
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['其他', '商务咨询', '账号权限', '运行报错', '功能使用', 'Excel相关'],
+                    axisLabel: {
+                        rotate: 30
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '平均浏览量'
+                },
+                series: [{
+                    name: '平均浏览量',
+                    type: 'bar',
+                    data: [84.51, 82.17, 78.42, 72.34, 70.18, 65.27],
+                    itemStyle: {
+                        color: function(params) {
+                            const colors = ['#6941c6', '#0f766e', '#438730', '#c4291c', '#2f6fb3', '#b54708'];
+                            return colors[params.dataIndex];
+                        }
+                    },
+                    markLine: {
+                        data: [{ type: 'average', name: '平均值' }]
+                    }
+                }]
+            });
+
+            // 响应窗口大小变化
+            window.addEventListener('resize', function() {
+                dailyPostChart.resize();
+                categoryPieChart.resize();
+                keywordsBarChart.resize();
+                viewsBarChart.resize();
+            });
+        }
+
+        // 页面加载完成后初始化图表
+        document.addEventListener('DOMContentLoaded', initCharts);
+    </script>
+</body>
+</html>
